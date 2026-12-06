@@ -44,7 +44,7 @@ Incluye `Dockerfile` y `fly.toml` (una máquina siempre encendida + volumen pers
 
 ```bash
 fly launch --no-deploy            # usa fly.toml; elegí un nombre de app único
-fly volumes create agenda_data --size 1 --region eze
+fly volumes create agenda_data --size 1 --region gru
 fly secrets set ADMIN_PASSWORD='una-contraseña-larga'
 fly deploy
 ```

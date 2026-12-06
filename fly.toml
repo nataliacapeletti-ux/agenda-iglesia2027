@@ -1,11 +1,11 @@
 # Configuración para Fly.io. Cambiá "app" por un nombre único antes de `fly launch`.
 app = "agenda-iglesia2027"
-primary_region = "eze"   # Buenos Aires; elegí la región más cercana a la iglesia
+primary_region = "gru"   # São Paulo: la región de Fly.io más cercana en Sudamérica
 
 [build]
 
 [env]
-  TZ = "America/Argentina/Buenos_Aires"
+  TZ = "America/Argentina/Buenos_Aires"   # zona horaria de la iglesia
 
 [mounts]
   source = "agenda_data"
