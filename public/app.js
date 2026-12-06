@@ -377,7 +377,10 @@ async function viewAdmin() {
       <div class="card">${users.map((u) => `
         <div class="list-item"><div><strong>${esc(u.name)}</strong> <span class="muted">@${esc(u.username)}</span><br>
           <span class="muted">${roleLabel(u)}${u.ministry_ids.length ? ' · ' + esc(u.ministry_ids.map(mName).join(', ')) : ''}</span></div>
-        <a class="btn secondary" href="#/admin/usuario/${u.id}">Editar</a></div>`).join('')}</div>`}`;
+        <a class="btn secondary" href="#/admin/usuario/${u.id}">Editar</a></div>`).join('')}</div>`}
+    <div class="card" style="margin-top:1rem"><h2>Respaldo</h2>
+      <p class="muted">Descargá una copia completa de la base de datos (ministerios, usuarios y eventos). Guardala en un lugar seguro.</p>
+      <a class="btn secondary block" href="/api/backup" download>Descargar respaldo</a></div>`;
   $view.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { adminTab = b.dataset.tab; viewAdmin(); });
 }
 

@@ -1,0 +1,30 @@
+# Configuración para Fly.io. Cambiá "app" por un nombre único antes de `fly launch`.
+app = "agenda-iglesia2027"
+primary_region = "eze"   # Buenos Aires; elegí la región más cercana a la iglesia
+
+[build]
+
+[env]
+  TZ = "America/Argentina/Buenos_Aires"
+
+[mounts]
+  source = "agenda_data"
+  destination = "/data"
+  snapshot_retention = 14   # días de respaldo automático diario del volumen
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"   # SQLite + volumen: una sola máquina siempre encendida
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

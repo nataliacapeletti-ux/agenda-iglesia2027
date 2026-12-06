@@ -27,6 +27,30 @@ Variables de entorno: `PORT` (3000), `DB_PATH` (`data/agenda.db`), `ADMIN_USER`,
 Para ver la app en el celular dentro de la misma red Wi-Fi: abrí `http://IP-de-tu-compu:3000`.
 Se puede "Agregar a pantalla de inicio" (tiene manifest).
 
+## Seguridad
+
+- Contraseñas guardadas con hash `scrypt` y sal aleatoria; nunca en texto plano.
+- Sesión en cookie `httpOnly`, `SameSite=Lax` y `Secure` cuando se sirve por HTTPS. Al cambiar la contraseña se cierran las demás sesiones.
+- Límite de 8 intentos de login fallidos por IP y usuario cada 15 minutos.
+- Protección CSRF: las peticiones que modifican datos se rechazan si vienen de otro sitio.
+- Cabeceras de seguridad (CSP, `X-Frame-Options`, `nosniff`, HSTS en HTTPS) y redirección a HTTPS con `FORCE_HTTPS=1`.
+- Permisos verificados en el servidor: un líder no puede tocar eventos de otro ministerio aunque arme la petición a mano.
+- La base de datos **no** está en el repositorio (`data/` está en `.gitignore`).
+- Respaldo: la administración puede descargar una copia completa desde "Gestionar → Respaldo".
+
+## Publicar en Fly.io
+
+Incluye `Dockerfile` y `fly.toml` (una máquina siempre encendida + volumen persistente en `/data` con snapshot diario del volumen, retenido 14 días).
+
+```bash
+fly launch --no-deploy            # usa fly.toml; elegí un nombre de app único
+fly volumes create agenda_data --size 1 --region eze
+fly secrets set ADMIN_PASSWORD='una-contraseña-larga'
+fly deploy
+```
+
+Restaurar un snapshot: `fly volumes snapshots list <volumen>` y `fly volumes create agenda_data --snapshot-id <id>`.
+
 ## Estructura
 
 ```

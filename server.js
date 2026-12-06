@@ -6,6 +6,32 @@ const { db, hashPassword, verifyPassword, ensureAdmin } = require('./db');
 ensureAdmin();
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1); // detrás del proxy HTTPS del hosting: req.secure y req.ip correctos
+
+// Cabeceras de seguridad
+app.use((req, res, next) => {
+  res.set({
+    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'same-origin',
+    'X-Frame-Options': 'DENY',
+  });
+  if (req.secure) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  if (process.env.FORCE_HTTPS === '1' && !req.secure && req.path !== '/healthz') return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
+  next();
+});
+app.get('/healthz', (_req, res) => res.send('ok'));
+
+// Protección CSRF: toda petición que modifica datos debe venir de este mismo sitio.
+app.use('/api', (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const origin = req.headers.origin;
+  let sameSite = true;
+  if (origin) { try { sameSite = new URL(origin).host === req.headers.host; } catch { sameSite = false; } }
+  if (!sameSite) return res.status(403).json({ error: 'Origen no permitido.' });
+  next();
+});
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -79,15 +105,33 @@ function inTransaction(fn) {
 }
 
 // ---------- autenticación ----------
+// Límite de intentos fallidos: 8 por IP+usuario cada 15 minutos.
+const failedLogins = new Map();
+const LOGIN_WINDOW = 15 * 60 * 1000, LOGIN_MAX = 8;
+function loginKey(req, username) { return `${req.ip}|${username.toLowerCase()}`; }
+function checkLoginLimit(key) {
+  const now = Date.now();
+  for (const [k, v] of failedLogins) if (v.reset < now) failedLogins.delete(k);
+  const entry = failedLogins.get(key);
+  if (entry && entry.count >= LOGIN_MAX) throw new HttpError(429, 'Demasiados intentos. Esperá unos minutos y probá de nuevo.');
+}
+function registerFailure(key) {
+  const entry = failedLogins.get(key) || { count: 0, reset: Date.now() + LOGIN_WINDOW };
+  entry.count++; failedLogins.set(key, entry);
+}
+
 app.post('/api/login', wrap((req, res) => {
   const username = str(req.body.username, 'usuario', { required: true });
   const password = (req.body.password ?? '').toString();
+  const key = loginKey(req, username);
+  checkLoginLimit(key);
   const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
-  if (!user || !verifyPassword(password, user.password_hash)) throw new HttpError(401, 'Usuario o contraseña incorrectos.');
+  if (!user || !verifyPassword(password, user.password_hash)) { registerFailure(key); throw new HttpError(401, 'Usuario o contraseña incorrectos.'); }
+  failedLogins.delete(key);
   const token = crypto.randomBytes(32).toString('hex');
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
   db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)').run(token, user.id, Date.now() + SESSION_DAYS * 864e5);
-  res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: SESSION_DAYS * 864e5 });
+  res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/', maxAge: SESSION_DAYS * 864e5 });
   return { ok: true };
 }));
 
@@ -107,6 +151,9 @@ app.put('/api/me/password', requireUser, wrap((req) => {
   if (!verifyPassword(current, row.password_hash)) throw new HttpError(400, 'La contraseña actual no es correcta.');
   if (next.length < 8) throw new HttpError(400, 'La nueva contraseña debe tener al menos 8 caracteres.');
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(next), req.user.id);
+  // Cierra las demás sesiones abiertas de este usuario.
+  const token = parseCookies(req.headers.cookie)[COOKIE];
+  db.prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?').run(req.user.id, token);
   return { ok: true };
 }));
 
@@ -303,6 +350,17 @@ app.delete('/api/users/:id', requireAdmin, wrap((req) => {
   });
   return { ok: true };
 }));
+
+// ---------- respaldo (solo administración) ----------
+app.get('/api/backup', requireAdmin, (req, res, next) => {
+  try {
+    const os = require('node:os'), fs = require('node:fs');
+    const file = path.join(os.tmpdir(), `agenda-respaldo-${Date.now()}.db`);
+    db.exec(`VACUUM INTO '${file}'`); // copia consistente aunque la app esté en uso
+    const day = new Date().toISOString().slice(0, 10);
+    res.download(file, `agenda-respaldo-${day}.db`, () => fs.rm(file, { force: true }, () => {}));
+  } catch (e) { next(e); }
+});
 
 // ---------- errores y SPA ----------
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Ruta no encontrada.')));
