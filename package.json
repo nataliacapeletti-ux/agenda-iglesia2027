@@ -1,0 +1,17 @@
+{
+  "name": "agenda-iglesia",
+  "version": "1.0.0",
+  "description": "Agenda de eventos por ministerio para la iglesia",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "demo": "node --disable-warning=ExperimentalWarning seed-demo.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.22.3"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
