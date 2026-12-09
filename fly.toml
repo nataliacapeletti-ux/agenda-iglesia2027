@@ -1,5 +1,5 @@
 # Configuración para Fly.io. Cambiá "app" por un nombre único antes de `fly launch`.
-app = "agenda-iglesia2027"
+app = "agenda-iglesia2027-iglesia"
 primary_region = "gru"   # São Paulo: la región de Fly.io más cercana en Sudamérica
 
 [build]
