@@ -2,6 +2,7 @@
 /* Agenda de la Iglesia — SPA sin frameworks, mobile-first. */
 
 const CHURCH_NAME = 'Agenda de la Iglesia'; // cambiá esto por el nombre de tu iglesia
+const API = 'api/index.php'; // dirección de la API (relativa: funciona en cualquier carpeta o subdominio)
 
 // ---------------- utilidades ----------------
 const $view = document.getElementById('view');
@@ -34,7 +35,7 @@ function toast(msg, isError = false) {
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch('/api' + path, {
+  const res = await fetch(API + path, {
     method: opts.method || 'GET',
     headers: opts.body ? { 'Content-Type': 'application/json' } : {},
     body: opts.body ? JSON.stringify(opts.body) : undefined,
@@ -379,8 +380,8 @@ async function viewAdmin() {
           <span class="muted">${roleLabel(u)}${u.ministry_ids.length ? ' · ' + esc(u.ministry_ids.map(mName).join(', ')) : ''}</span></div>
         <a class="btn secondary" href="#/admin/usuario/${u.id}">Editar</a></div>`).join('')}</div>`}
     <div class="card" style="margin-top:1rem"><h2>Respaldo</h2>
-      <p class="muted">Descargá una copia completa de la base de datos (ministerios, usuarios y eventos). Guardala en un lugar seguro.</p>
-      <a class="btn secondary block" href="/api/backup" download>Descargar respaldo</a></div>`;
+      <p class="muted">Descargá una copia de ministerios, usuarios y eventos (sin contraseñas). El hosting además hace sus propias copias de seguridad.</p>
+      <a class="btn secondary block" href="${API}/backup" download>Descargar respaldo (.json)</a></div>`;
   $view.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { adminTab = b.dataset.tab; viewAdmin(); });
 }
 

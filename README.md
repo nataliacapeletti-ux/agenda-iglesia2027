@@ -1,80 +1,81 @@
 # Agenda de la Iglesia
 
-App web mobile-first para publicar la agenda de los ministerios de la iglesia.
+App web para publicar la agenda de los ministerios de la iglesia. Pensada para el celular.
 
-- **Visitantes** (sin cuenta): ven la agenda en lista o calendario, filtran por ministerio, ven el detalle de cada evento y lo agregan a su calendario (.ics).
-- **Líderes** (con usuario): crean, modifican y eliminan eventos **solo de los ministerios de los que son encargados**.
-- **Administración**: crea, modifica y elimina ministerios y usuarios, asigna encargados y puede gestionar cualquier evento.
-- Regla: todo ministerio tiene **al menos un encargado**. No se puede crear un ministerio sin encargado ni dejar uno sin encargado al editar o borrar usuarios.
+- **Visitantes** (sin cuenta): ven la agenda en lista o calendario, filtran por ministerio y agregan eventos a su calendario.
+- **Líderes**: crean, modifican y eliminan eventos **solo de los ministerios a su cargo**.
+- **Administración**: gestiona ministerios, usuarios y encargados, y puede tocar cualquier evento.
+- Regla: todo ministerio tiene **al menos un encargado**.
 
-## Requisitos
+Funciona en cualquier hosting con **PHP 8.0 o superior** y **MySQL/MariaDB** (por ejemplo, DonWeb/Ferozo).
+Para subirla a tu hosting seguí **[GUIA-DONWEB.md](GUIA-DONWEB.md)**.
 
-Node.js 22.13 o superior (usa el SQLite que viene con Node, sin dependencias nativas). Única dependencia: Express.
+---
 
-## Cómo correrla
+## Cómo funciona (para entenderla y modificarla)
 
-```bash
-npm install
-npm run demo   # opcional: carga 3 ministerios y eventos de ejemplo (líderes ana, pablo, lucia / demo1234)
-npm start      # http://localhost:3000
-```
-
-En el primer arranque se crea el usuario `admin` y su contraseña aparece en la consola.
-Podés fijarla con `ADMIN_PASSWORD=... npm start`. Cambiala luego desde "Mi cuenta".
-
-Variables de entorno: `PORT` (3000), `DB_PATH` (`data/agenda.db`), `ADMIN_USER`, `ADMIN_PASSWORD`, `TZ` (zona horaria del servidor, p. ej. `America/Argentina/Buenos_Aires`).
-
-Para ver la app en el celular dentro de la misma red Wi-Fi: abrí `http://IP-de-tu-compu:3000`.
-Se puede "Agregar a pantalla de inicio" (tiene manifest).
-
-## Seguridad
-
-- Contraseñas guardadas con hash `scrypt` y sal aleatoria; nunca en texto plano.
-- Sesión en cookie `httpOnly`, `SameSite=Lax` y `Secure` cuando se sirve por HTTPS. Al cambiar la contraseña se cierran las demás sesiones.
-- Límite de 8 intentos de login fallidos por IP y usuario cada 15 minutos.
-- Protección CSRF: las peticiones que modifican datos se rechazan si vienen de otro sitio.
-- Cabeceras de seguridad (CSP, `X-Frame-Options`, `nosniff`, HSTS en HTTPS) y redirección a HTTPS con `FORCE_HTTPS=1`.
-- Permisos verificados en el servidor: un líder no puede tocar eventos de otro ministerio aunque arme la petición a mano.
-- La base de datos **no** está en el repositorio (`data/` está en `.gitignore`).
-- Respaldo: la administración puede descargar una copia completa desde "Gestionar → Respaldo".
-
-## Publicar en Fly.io
-
-Incluye `Dockerfile` y `fly.toml` (una máquina siempre encendida + volumen persistente en `/data` con snapshot diario del volumen, retenido 14 días).
-
-```bash
-fly launch --no-deploy            # usa fly.toml; elegí un nombre de app único
-fly volumes create agenda_data --size 1 --region gru
-fly secrets set ADMIN_PASSWORD='una-contraseña-larga'
-fly deploy
-```
-
-Restaurar un snapshot: `fly volumes snapshots list <volumen>` y `fly volumes create agenda_data --snapshot-id <id>`.
-
-## Estructura
+La app tiene dos partes que se hablan por internet:
 
 ```
-server.js        API REST (Express) + permisos
-db.js            esquema SQLite, hash de contraseñas (scrypt), admin inicial
-seed-demo.js     datos de ejemplo
-public/          SPA sin frameworks: index.html, app.js, styles.css
+ Celular / navegador                         Hosting
+┌─────────────────────────┐   pide datos   ┌─────────────────────────┐     ┌─────────┐
+│ index.html  (estructura)│ ─────────────▶ │ api/index.php  (PHP)    │ ──▶ │  MySQL  │
+│ styles.css  (diseño)    │   JSON         │  decide qué hacer y     │     │ (datos) │
+│ app.js      (pantallas) │ ◀───────────── │  controla los permisos  │ ◀── │         │
+└─────────────────────────┘                └─────────────────────────┘     └─────────┘
 ```
 
-### API
+1. **El frente (frontend)**: `index.html`, `styles.css` y `app.js`. Es una sola página; `app.js` dibuja cada
+   pantalla (agenda, evento, formularios) según lo que diga la dirección después de `#` (por ejemplo `#/ministerios`).
+2. **La API (backend)**: `api/index.php` recibe pedidos como `GET api/index.php/events` y responde con datos en
+   formato JSON. Nunca confía en el navegador: **los permisos se controlan acá**.
+3. **La base de datos**: MySQL guarda usuarios, ministerios, encargados y eventos (ver `api/schema.sql`).
+
+### Archivos
+
+| Archivo | Qué hace |
+|---|---|
+| `index.html` | Esqueleto de la página. |
+| `styles.css` | Colores (variables `--blue-...` al principio), tipografía y diseño. |
+| `app.js` | Todas las pantallas. Arriba está `CHURCH_NAME` para poner el nombre de la iglesia. |
+| `instalar.php` | Crea las tablas y la primera cuenta de administración. Se usa una sola vez. |
+| `api/index.php` | Tabla de rutas: qué función atiende cada pedido. |
+| `api/lib/base.php` | Conexión a MySQL, respuestas JSON, validación de datos. |
+| `api/lib/auth.php` | Sesiones, usuario actual, permisos y límite de intentos de login. |
+| `api/rutas/*.php` | Lógica de cada tema: sesión, ministerios, eventos, usuarios. |
+| `api/schema.sql` | Estructura de las tablas. |
+| `api/config.example.php` | Modelo de configuración. La real (`config.php`) no se sube a GitHub. |
+
+### La API
 
 | Método | Ruta | Quién |
 |---|---|---|
-| GET | `/api/events?from=&to=&ministry=` · `/api/events/:id` · `/api/ministries` | todos |
-| POST | `/api/login` · `/api/logout` | todos |
-| GET/PUT | `/api/me` · `/api/me/password` | con sesión |
-| POST/PUT/DELETE | `/api/events[/:id]` | líder del ministerio o admin |
-| POST/PUT/DELETE | `/api/ministries[/:id]` · `/api/users[/:id]` | admin |
+| GET | `/events?from=&to=&ministry=` · `/events/{id}` · `/ministries` | todos |
+| POST | `/login` · `/logout` | todos |
+| GET / PUT | `/me` · `/me/password` | con sesión |
+| POST / PUT / DELETE | `/events[/{id}]` | líder de ese ministerio o administración |
+| POST / PUT / DELETE | `/ministries[/{id}]` · `/users[/{id}]` | administración |
+| GET | `/backup` | administración (descarga un .json) |
 
-## Suposiciones de esta primera versión
+### Ejemplo: agregar un campo nuevo a los eventos (p. ej. "responsable")
 
-- Existe un rol **Administración** que gestiona ministerios y usuarios; los líderes no se registran solos, los da de alta la administración.
-- Un usuario puede ser encargado de varios ministerios, y un ministerio puede tener varios encargados.
-- Las fechas se guardan como hora local de la iglesia (una sola zona horaria).
-- Eliminar un ministerio elimina sus eventos. Eliminar un usuario conserva sus eventos.
-- Sin eventos recurrentes, imágenes ni notificaciones todavía.
-- Sesión por cookie httpOnly de 30 días. En producción, servila detrás de HTTPS.
+1. Base: en phpMyAdmin, `ALTER TABLE events ADD responsable VARCHAR(80) NOT NULL DEFAULT '';` (y agregalo en `schema.sql`).
+2. API: en `api/rutas/eventos.php`, sumalo a `EVENT_SELECT`, a `event_input()` y a los `INSERT`/`UPDATE`.
+3. Pantallas: en `app.js`, agregá el `<input>` en `viewEventForm` y mostralo en `viewEvent`.
+
+## Seguridad
+
+- Contraseñas guardadas con `password_hash` (nunca en texto plano).
+- Sesión en cookie `httpOnly` y `SameSite=Lax`; `Secure` cuando el sitio usa HTTPS.
+- Máximo 8 intentos fallidos de login por IP y usuario cada 15 minutos.
+- Protección CSRF: lo que modifica datos tiene que venir de la misma página.
+- Todas las consultas usan parámetros (`?`), así no hay inyección SQL.
+- `.htaccess` bloquea el acceso a `config.php`, `schema.sql` y las carpetas internas.
+
+## Probar en tu computadora
+
+Necesitás PHP y MySQL (por ejemplo con [XAMPP](https://www.apachefriends.org/es/)). Copiá la carpeta dentro de
+`htdocs`, creá una base vacía en phpMyAdmin, copiá `api/config.example.php` como `api/config.php` con esos datos
+y abrí `http://localhost/agenda-iglesia2027/instalar.php`.
+
+Sin XAMPP, con PHP instalado: `php -S localhost:8080` en la carpeta del proyecto.
