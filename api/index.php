@@ -1,6 +1,6 @@
 <?php
 // Punto de entrada de la API. Todas las peticiones del navegador llegan acá como
-//   api/index.php/events/5   (o api/events/5 si el servidor tiene activado .htaccess)
+//   api/index.php?r=/events/5
 // y este archivo decide qué función atender según el método (GET, POST, PUT, DELETE) y la ruta.
 
 declare(strict_types=1);
@@ -50,8 +50,8 @@ try {
     date_default_timezone_set(config('timezone') ?: 'America/Argentina/Buenos_Aires');
 
     $method = $_SERVER['REQUEST_METHOD'];
-    // La ruta viene en PATH_INFO (index.php/events) o, como alternativa, en ?r=/events
-    $path = $_SERVER['PATH_INFO'] ?? ($_GET['r'] ?? '/');
+    // La ruta viene en ?r=/events (o en PATH_INFO: index.php/events, si el servidor lo permite)
+    $path = $_GET['r'] ?? ($_SERVER['PATH_INFO'] ?? '/');
     $path = '/' . trim((string) $path, '/');
 
     // Protección CSRF: lo que modifica datos tiene que venir desde esta misma página.

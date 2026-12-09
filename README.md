@@ -27,7 +27,7 @@ La app tiene dos partes que se hablan por internet:
 
 1. **El frente (frontend)**: `index.html`, `styles.css` y `app.js`. Es una sola página; `app.js` dibuja cada
    pantalla (agenda, evento, formularios) según lo que diga la dirección después de `#` (por ejemplo `#/ministerios`).
-2. **La API (backend)**: `api/index.php` recibe pedidos como `GET api/index.php/events` y responde con datos en
+2. **La API (backend)**: `api/index.php` recibe pedidos como `GET api/index.php?r=/events` y responde con datos en
    formato JSON. Nunca confía en el navegador: **los permisos se controlan acá**.
 3. **La base de datos**: MySQL guarda usuarios, ministerios, encargados y eventos (ver `api/schema.sql`).
 

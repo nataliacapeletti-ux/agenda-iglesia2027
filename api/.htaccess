@@ -1,9 +1,9 @@
-# Opcional: permite direcciones lindas (api/events en vez de api/index.php/events).
-# Si el hosting no tiene mod_rewrite, la app igual funciona usando index.php.
+# Opcional: permite direcciones lindas (api/events en vez de api/index.php?r=/events).
+# La app no las necesita: usa siempre index.php?r=...
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteRule ^(.*)$ index.php/$1 [L,QSA]
+  RewriteRule ^(.*)$ index.php?r=/$1 [L,QSA]
 </IfModule>
 
 # Nadie puede descargar estos archivos desde el navegador.

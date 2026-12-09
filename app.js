@@ -3,6 +3,8 @@
 
 const CHURCH_NAME = 'Agenda de la Iglesia'; // cambiá esto por el nombre de tu iglesia
 const API = 'api/index.php'; // dirección de la API (relativa: funciona en cualquier carpeta o subdominio)
+// Arma la URL de la API pasando la ruta en ?r= (funciona en cualquier hosting, sin depender de PATH_INFO).
+const apiUrl = (path) => { const [p, qs] = path.split('?'); return `${API}?r=${encodeURIComponent(p)}${qs ? '&' + qs : ''}`; };
 
 // ---------------- utilidades ----------------
 const $view = document.getElementById('view');
@@ -35,7 +37,7 @@ function toast(msg, isError = false) {
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch(API + path, {
+  const res = await fetch(apiUrl(path), {
     method: opts.method || 'GET',
     headers: opts.body ? { 'Content-Type': 'application/json' } : {},
     body: opts.body ? JSON.stringify(opts.body) : undefined,
@@ -381,7 +383,7 @@ async function viewAdmin() {
         <a class="btn secondary" href="#/admin/usuario/${u.id}">Editar</a></div>`).join('')}</div>`}
     <div class="card" style="margin-top:1rem"><h2>Respaldo</h2>
       <p class="muted">Descargá una copia de ministerios, usuarios y eventos (sin contraseñas). El hosting además hace sus propias copias de seguridad.</p>
-      <a class="btn secondary block" href="${API}/backup" download>Descargar respaldo (.json)</a></div>`;
+      <a class="btn secondary block" href="${apiUrl('/backup')}" download>Descargar respaldo (.json)</a></div>`;
   $view.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { adminTab = b.dataset.tab; viewAdmin(); });
 }
 
