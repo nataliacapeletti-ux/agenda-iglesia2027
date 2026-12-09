@@ -11,7 +11,9 @@ Tenés dos opciones:
 
 ## 2. Revisar la versión de PHP
 
-**Mi Sitio Web → Configuración de PHP**: elegí **PHP 8.1 o superior** (mínimo 8.0).
+**Mi Sitio Web → Configuración de PHP**: la agenda funciona desde **PHP 7.4**. Se recomienda **8.2**, porque 7.4
+ya no recibe actualizaciones de seguridad, pero ese cambio afecta a todos los sitios del hosting: si lo hacés,
+revisá después que tus otras páginas sigan funcionando (y si algo falla, volvé a 7.4).
 
 ## 3. Crear la base de datos
 

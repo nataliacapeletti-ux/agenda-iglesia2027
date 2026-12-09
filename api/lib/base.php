@@ -131,7 +131,7 @@ function unique_guard(callable $fn, string $message)
     try {
         return $fn();
     } catch (PDOException $e) {
-        if ($e->getCode() === '23000' && str_contains($e->getMessage(), 'Duplicate')) {
+        if ($e->getCode() === '23000' && strpos($e->getMessage(), 'Duplicate') !== false) {
             throw new HttpError(409, $message);
         }
         throw $e;

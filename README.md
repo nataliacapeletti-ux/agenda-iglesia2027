@@ -7,7 +7,7 @@ App web para publicar la agenda de los ministerios de la iglesia. Pensada para e
 - **Administración**: gestiona ministerios, usuarios y encargados, y puede tocar cualquier evento.
 - Regla: todo ministerio tiene **al menos un encargado**.
 
-Funciona en cualquier hosting con **PHP 8.0 o superior** y **MySQL/MariaDB** (por ejemplo, DonWeb/Ferozo).
+Funciona en cualquier hosting con **PHP 7.4 o superior** (recomendado 8.2) y **MySQL/MariaDB** (por ejemplo, DonWeb/Ferozo).
 Para subirla a tu hosting seguí **[GUIA-DONWEB.md](GUIA-DONWEB.md)**.
 
 ---
