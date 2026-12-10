@@ -105,7 +105,11 @@ window.addEventListener('hashchange', router);
 
 // ---------------- vista: agenda ----------------
 function eventCard(e) {
-  const end = e.end_at && e.end_at.slice(0, 10) === e.start_at.slice(0, 10) ? `<small>a ${fmtTime(e.end_at)}</small>` : '';
+  // Mismo día: "a 21:30". Varios días: "hasta 23/12".
+  const multi = endDay(e) !== e.start_at.slice(0, 10);
+  const end = !e.end_at ? '' : multi
+    ? `<small>hasta ${Number(e.end_at.slice(8, 10))}/${Number(e.end_at.slice(5, 7))}</small>`
+    : `<small>a ${fmtTime(e.end_at)}</small>`;
   return `<a class="event" href="#/evento/${e.id}" style="${colorStyle(e.ministry_color)}">
     <div class="time">${fmtTime(e.start_at)}${end}</div>
     <div>
@@ -145,8 +149,12 @@ async function viewAgenda() {
   } else {
     const first = a.month, last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
     events = await api(`/events?from=${ymd(first)}T00:00&to=${ymd(last)}T23:59${q}`);
-    const shown = a.day ? events.filter((e) => e.start_at.slice(0, 10) === a.day) : events;
-    body = renderMonth(first, events) + (shown.length ? groupByDay(shown) : emptyState(a.day ? 'No hay eventos este día.' : 'No hay eventos este mes.'));
+    // Al tocar un día se muestran todos los eventos que ocurren ese día (también los de varios días).
+    const shown = a.day ? events.filter((e) => e.start_at.slice(0, 10) <= a.day && endDay(e) >= a.day) : events;
+    const list = !shown.length ? emptyState(a.day ? 'No hay eventos este día.' : 'No hay eventos este mes.')
+      : a.day ? `<section class="day-group"><h2 class="day-title ${a.day === ymd(new Date()) ? 'today' : ''}">${esc(fmtDay(parseLocal(a.day)))}</h2>${shown.map(eventCard).join('')}</section>`
+      : groupByDay(shown);
+    body = renderMonth(first, events) + list;
   }
 
   $view.innerHTML = `
@@ -165,10 +173,45 @@ async function viewAgenda() {
   $view.querySelectorAll('[data-day]').forEach((b) => b.onclick = () => { a.day = a.day === b.dataset.day ? null : b.dataset.day; viewAgenda(); });
 }
 
+// Último día de un evento ('AAAA-MM-DD'): el de su fin, o el de inicio si no tiene fin.
+function endDay(e) {
+  const end = e.end_at ? e.end_at.slice(0, 10) : '';
+  return end > e.start_at.slice(0, 10) ? end : e.start_at.slice(0, 10);
+}
+
+// Días ('AAAA-MM-DD') que ocupa un evento, del primero al último.
+function eventDays(e) {
+  const days = [], last = endDay(e);
+  for (let d = parseLocal(e.start_at.slice(0, 10)); ymd(d) <= last; d.setDate(d.getDate() + 1)) days.push(ymd(d));
+  return days;
+}
+
+const MAX_BARS = 3; // cuántas barras entran en cada día del calendario
+
 function renderMonth(first, events) {
   const a = state.agenda, today = ymd(new Date());
-  const byDay = {};
-  for (const e of events) (byDay[e.start_at.slice(0, 10)] ||= []).push(e.ministry_color);
+  // Cada evento se dibuja como una barra de su color en cada día que ocupa.
+  // Para que la barra de un evento de varios días quede "en la misma fila" de un día al otro,
+  // a cada evento se le asigna un carril (0, 1, 2…) libre en todos sus días.
+  // Primero los que empiezan antes; si empiezan el mismo día, primero los más largos.
+  const sorted = events.map((e) => ({ e, days: eventDays(e) }))
+    .sort((x, y) => x.days[0].localeCompare(y.days[0]) || y.days.length - x.days.length);
+  const lanes = {}; // lanes['2027-03-15'] = [barra del carril 0, barra del carril 1, …]
+  const count = {}; // eventos por día (para el texto accesible)
+  for (const { e, days } of sorted) {
+    let lane = 0;
+    while (days.some((k) => lanes[k] && lanes[k][lane])) lane++;
+    days.forEach((k, i) => {
+      (lanes[k] ||= [])[lane] = {
+        color: e.ministry_color,
+        title: e.title,
+        // Bordes redondeados solo donde la barra empieza o termina.
+        startsHere: i === 0,
+        endsHere: i === days.length - 1,
+      };
+      count[k] = (count[k] || 0) + 1;
+    });
+  }
   const offset = (first.getDay() + 6) % 7; // semana empieza en lunes
   const start = new Date(first.getFullYear(), first.getMonth(), 1 - offset);
   let cells = '';
@@ -176,9 +219,20 @@ function renderMonth(first, events) {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
     if (i >= 35 && d.getMonth() !== first.getMonth()) break;
     const k = ymd(d);
-    const dots = (byDay[k] || []).slice(0, 3).map((c) => `<i style="${colorStyle(c)}"></i>`).join('');
+    const weekday = (d.getDay() + 6) % 7; // 0 = lunes … 6 = domingo
+    const dayLanes = (lanes[k] || []).slice(0, MAX_BARS);
+    const bars = Array.from(dayLanes, (b) => {
+      if (!b) return '<i class="bar gap"></i>'; // carril vacío: mantiene alineadas las barras
+      const cls = ['bar',
+        (b.startsHere || weekday === 0) && 'round-l', // también se redondea al cortar en el borde de la semana
+        (b.endsHere || weekday === 6) && 'round-r',
+        !b.startsHere && 'cont-l', // sigue desde el día anterior: se estira hasta el borde
+        !b.endsHere && 'cont-r'].filter(Boolean).join(' ');
+      return `<i class="${cls}" style="${colorStyle(b.color)}" title="${esc(b.title)}"></i>`;
+    }).join('');
+    const more = (lanes[k] || []).filter(Boolean).length > dayLanes.filter(Boolean).length ? '<b class="more">+</b>' : '';
     const cls = [d.getMonth() !== first.getMonth() && 'other', k === today && 'today', k === a.day && 'selected'].filter(Boolean).join(' ');
-    cells += `<button class="${cls}" data-day="${k}" aria-label="${esc(fmtDay(d))}${byDay[k] ? `, ${byDay[k].length} eventos` : ''}">${d.getDate()}<span class="dots">${dots}</span></button>`;
+    cells += `<button class="${cls}" data-day="${k}" aria-label="${esc(fmtDay(d))}${count[k] ? `, ${count[k]} eventos` : ''}"><span class="num">${d.getDate()}${more}</span><span class="bars">${bars}</span></button>`;
   }
   const title = first.toLocaleDateString('es', { month: 'long', year: 'numeric' });
   return `<div class="card month">

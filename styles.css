@@ -138,9 +138,21 @@ main { max-width: 760px; margin: 0 auto; padding: 1rem; outline: none; }
 .grid7 button.other { color: #94a3b8; }
 .grid7 button.today { outline: 2px solid var(--blue-500); outline-offset: -2px; font-weight: 700; }
 .grid7 button.selected { background: var(--blue-700); color: #fff; font-weight: 700; }
-.grid7 button .dots { position: absolute; bottom: 5px; left: 0; right: 0; display: flex; justify-content: center; gap: 2px; }
-.grid7 button .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--c, var(--blue-600)); }
-.grid7 button.selected .dots i { background: #fff; }
+/* Días del calendario: el número arriba y debajo una barra de color por evento.
+   Un evento de varios días se ve como una línea continua que cruza los días. */
+.grid7 button { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+                aspect-ratio: auto; min-height: 54px; padding: 5px 0 5px; overflow: visible; }
+.grid7 button .num { line-height: 1.2; }
+.grid7 button .more { font-size: .65rem; color: var(--muted); margin-left: 1px; vertical-align: super; line-height: 0; }
+.grid7 button .bars { margin-top: 4px; display: flex; /* arriba, para que cada carril quede a la misma altura en toda la semana */ flex-direction: column; gap: 2px; }
+.grid7 button .bar { display: block; height: 6px; margin: 0 5px; background: var(--c, var(--blue-600)); }
+.grid7 button .bar.gap { background: transparent; }
+.grid7 button .bar.round-l { border-top-left-radius: 3px; border-bottom-left-radius: 3px; }
+.grid7 button .bar.round-r { border-top-right-radius: 3px; border-bottom-right-radius: 3px; }
+.grid7 button .bar.cont-l { margin-left: -1px; }  /* llega hasta el día anterior (tapa el espacio entre días) */
+.grid7 button .bar.cont-r { margin-right: -1px; } /* llega hasta el día siguiente */
+.grid7 button.selected .bar:not(.gap) { box-shadow: 0 0 0 1px #fff; }
+.grid7 button.selected .more { color: #fff; }
 
 .segmented { display: flex; background: var(--blue-100); padding: 4px; border-radius: 14px; margin-bottom: .85rem; }
 .segmented button {
